@@ -48,6 +48,13 @@ def chunk_markdown_message(content: str, max_length: int = 4096,
         return [content]
     INDICATOR_RESERVE = 12   # room for " (XXX/XXX)" once MarkdownV2-escaped to " \(XXX/XXX\)"
     FENCE_CLOSE = "\n```"
+    # Balanced split: decide the chunk count up front and aim each split at an equal share.
+    # Filling every chunk to the cap and dumping the remainder orphaned a stub — a long reply
+    # whose footer was pushed past the limit became a second message holding only the footer.
+    # ``max_length`` stays the hard cap; ``target`` only chooses where a split aims.
+    _usable = max(1, max_length - INDICATOR_RESERVE)
+    _parts = max(2, -(-_len(content) // _usable))
+    _target = min(max_length, -(-_len(content) // _parts) + INDICATOR_RESERVE)
     chunks: list[str] = []
     remaining = content
     carry_lang: Optional[str] = None  # language tag ("" ok) when previous chunk ended mid-fence
@@ -58,6 +65,7 @@ def chunk_markdown_message(content: str, max_length: int = 4096,
             prefix = f"{carry_header}\n"
         # Body budget after prefix/fence/indicator; floored so a tiny max_length can't stall.
         headroom = max_length - INDICATOR_RESERVE - _len(prefix) - _len(FENCE_CLOSE)
+        headroom = min(headroom, _target - _len(prefix) - _len(FENCE_CLOSE))
         if headroom < 1:
             headroom = max(1, max_length // 2)
         # Remainder fits in one final chunk; close a reopened fence if still open.
