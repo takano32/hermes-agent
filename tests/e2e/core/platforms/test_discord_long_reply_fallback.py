@@ -61,7 +61,7 @@ def test_refused_upload_sends_the_whole_reply_through_a_429(tmp_path):
         tail = reply.rsplit("\n", 1)[-1]
 
         def shown():
-            return [re.sub(r" \(\d+/\d+\)$", "", v.text) for v in drv.visible(chat) if not v.deleted]
+            return [re.sub(r"\n\(\d+/\d+\)$", "", v.text) for v in drv.visible(chat) if not v.deleted]
 
         wait_until(lambda: any(part.endswith(tail) for part in shown()), "the reply's last line", timeout=120,
                    on_timeout=lambda: f"{drv.describe()}\n{gw.tail(4000)}")

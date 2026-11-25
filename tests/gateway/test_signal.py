@@ -7,6 +7,7 @@ from unittest.mock import MagicMock, patch, AsyncMock
 from urllib.parse import quote
 
 from gateway.config import Platform, PlatformConfig
+from gateway.platforms.base_chunking import strip_chunk_indicator
 
 
 @pytest.fixture(autouse=True)
@@ -675,7 +676,7 @@ class TestSignalSendReturnsMessageId:
             for call in captured
         )
         assert "".join(
-            call["params"]["message"].rsplit(" (", 1)[0]
+            strip_chunk_indicator(call["params"]["message"])
             for call in captured
         ) == long_content
 
@@ -715,12 +716,12 @@ class TestSignalSendReturnsMessageId:
         assert len(captured) == 2
         assert all(open_marker not in call["params"]["message"] for call in captured)
         assert all(close_marker not in call["params"]["message"] for call in captured)
-        assert captured[0]["params"]["message"].endswith("b" * 90 + " (1/2)")
-        assert captured[1]["params"]["message"].startswith("b" * 150)
+        assert captured[0]["params"]["message"].endswith("b" * 88 + "\n(1/2)")
+        assert captured[1]["params"]["message"].startswith("b" * 152)
         assert captured[0]["params"]["textStyle"] == (
-            f"{adapter.MAX_MESSAGE_LENGTH - 100}:90:{style_type}"
+            f"{adapter.MAX_MESSAGE_LENGTH - 100}:88:{style_type}"
         )
-        assert captured[1]["params"]["textStyle"] == f"0:150:{style_type}"
+        assert captured[1]["params"]["textStyle"] == f"0:152:{style_type}"
 
     @pytest.mark.asyncio
     async def test_send_returns_failure_if_later_chunk_rpc_fails(self, monkeypatch):
@@ -746,7 +747,7 @@ class TestSignalSendReturnsMessageId:
         assert result.error == "RPC send failed"
         assert len(captured) == 2
         assert "".join(
-            call["params"]["message"].rsplit(" (", 1)[0]
+            strip_chunk_indicator(call["params"]["message"])
             for call in captured
         ) == long_content
 

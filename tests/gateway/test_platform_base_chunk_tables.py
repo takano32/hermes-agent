@@ -1,15 +1,14 @@
 """truncate_message keeps pipe tables readable when a table is larger than one chunk."""
 
-import re
-
 from gateway.platforms.base import BasePlatformAdapter
+from gateway.platforms.base_chunking import strip_chunk_indicator
 
 HEADER = "| name | value |\n|:---|---:|"
 ROWS = [f"| row{i} | {'y' * 40} |" for i in range(120)]
 
 
 def _body(chunk: str) -> str:
-    return re.sub(r" \(\d+/\d+\)$", "", chunk)
+    return strip_chunk_indicator(chunk)
 
 
 def test_oversized_table_repeats_header_in_every_chunk_and_keeps_rows_once():

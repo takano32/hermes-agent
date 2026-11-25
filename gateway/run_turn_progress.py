@@ -18,6 +18,7 @@ from agent.replay_cleanup import strip_stale_dangerous_confirmations
 from gateway.config import Platform
 from gateway.media_repair import repair_explicit_computer_use_media_paths
 from gateway.platforms.base import BasePlatformAdapter
+from gateway.platforms.base_chunking import CHUNK_INDICATOR_RE
 from gateway.platforms.helpers import typing_metadata_for_turn
 from gateway.turn_context import TurnContext
 from hermes_cli.config import cfg_get
@@ -687,7 +688,7 @@ class GatewayTurnProgressMixin:
         if st._progress_len_fn(text) <= st._PROGRESS_TEXT_LIMIT:
             return [line]
         chunks = BasePlatformAdapter.truncate_message(text, st._PROGRESS_TEXT_LIMIT, len_fn=st._progress_len_fn)
-        return [re.sub(r" \(\d+/\d+\)$", "", chunk) for chunk in chunks]
+        return [CHUNK_INDICATOR_RE.sub("", chunk) for chunk in chunks]
 
     def _split_progress_groups(self, st, lines: list) -> list[list]:
         """Partition progress lines into platform-sized editable bubbles."""

@@ -31,6 +31,7 @@ Test categories:
 from unittest.mock import MagicMock
 
 from gateway.platforms.base import BasePlatformAdapter
+from gateway.platforms.base_chunking import strip_chunk_indicator
 from gateway.stream_consumer import GatewayStreamConsumer, StreamConsumerConfig, ensure_closed_code_fences
 
 
@@ -114,7 +115,7 @@ class TestTruncateMessageCarryLang:
         first = chunks[0]
         # First chunk: content ends in code block → gets closing fence
         # Strip the (1/N) indicator before checking
-        first_clean = first.rsplit(" (", 1)[0]
+        first_clean = strip_chunk_indicator(first)
         assert first_clean.endswith("```"), f"First chunk end: {first_clean[-30:]}"
 
         second = chunks[1]

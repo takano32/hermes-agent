@@ -1,9 +1,46 @@
 """Markdown-aware message chunking behind ``BasePlatformAdapter.truncate_message``."""
 
+import re
 from typing import Callable, Optional
 
 from gateway.platforms.helpers import (
     fence_state_after, table_header_to_repeat, table_rollback_point, table_row_start)
+
+
+def chunk_indicator(index: int, count: int) -> str:
+    """The ``(n/N)`` marker for part *index* of *count*, on a line of its own.
+
+    Glued onto the end of the chunk (``"… (1/2)"``) it read as the last words of the
+    preceding line — most confusingly when a ``-#`` subtext footer follows, where the
+    counter looked like part of the footer. A leading newline keeps it separate.
+    """
+    return f"\n({index}/{count})"
+
+
+def _footer_block_start(text: str) -> int:
+    """Offset where a trailing run of ``-#`` subtext lines starts, else -1.
+
+    Discord renders ``-#`` as subtext; the harness puts its diagnostics footer there.
+    The counter belongs above that block, not inside it, so it stays readable as body.
+    """
+    lines = text.split("\n")
+    i = len(lines)
+    while i > 0 and lines[i - 1].lstrip().startswith("-#"):
+        i -= 1
+    if i == len(lines) or i == 0:  # no subtext, or the chunk is nothing but subtext
+        return -1
+    return len("\n".join(lines[:i])) + 1
+
+
+# Matches the marker line ``chunk_indicator`` writes — at the chunk end, or just above a
+# trailing subtext footer, with or without MarkdownV2's paren escapes. Consumers strip
+# through this instead of re-spelling the format (a kept marker ended up mid-reply).
+CHUNK_INDICATOR_RE = re.compile(r"\n\\?\(\d+/\d+\\?\)(?=\n\n-#|\Z)")
+
+
+def strip_chunk_indicator(text: str) -> str:
+    """Remove the marker line, wherever a footer may have pushed it."""
+    return CHUNK_INDICATOR_RE.sub("", text)
 
 
 def _open_link_bracket(text: str) -> int:
@@ -46,7 +83,7 @@ def chunk_markdown_message(content: str, max_length: int = 4096,
     _len = len_fn or len
     if _len(content) <= max_length:
         return [content]
-    INDICATOR_RESERVE = 12   # room for " (XXX/XXX)" once MarkdownV2-escaped to " \(XXX/XXX\)"
+    INDICATOR_RESERVE = 12   # room for "\n(XXX/XXX)" once MarkdownV2-escaped to "\n\(XXX/XXX\)"
     FENCE_CLOSE = "\n```"
     # Balanced split: decide the chunk count up front and aim each split at an equal share.
     # Filling every chunk to the cap and dumping the remainder orphaned a stub — a long reply
@@ -139,5 +176,17 @@ def chunk_markdown_message(content: str, max_length: int = 4096,
         # Close the orphaned fence so the chunk stands alone.
         chunks.append(full_chunk + FENCE_CLOSE if in_code else full_chunk)
     if len(chunks) > 1:
-        chunks = [f"{chunk} ({i + 1}/{len(chunks)})" for i, chunk in enumerate(chunks)]
+        count = len(chunks)
+        numbered = []
+        for index, chunk in enumerate(chunks, start=1):
+            marker = chunk_indicator(index, count)
+            # The last chunk may end in the "-#" subtext footer: put the counter above it
+            # so it reads as body text, and keep the footer as the message's last block.
+            at = _footer_block_start(chunk) if index == count else -1
+            if at > 0:
+                body, footer = chunk[:at].rstrip("\n"), chunk[at:]
+                numbered.append(f"{body}{marker}\n\n{footer}" if body else f"{marker.lstrip()}\n\n{footer}")
+            else:
+                numbered.append(chunk.rstrip() + marker)
+        chunks = numbered
     return chunks

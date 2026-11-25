@@ -11,7 +11,7 @@ is closed there and reopened at the start of the next chunk, so both halves rend
 import re
 from typing import Callable, Optional
 
-_INDICATOR_RE = re.compile(r" \((\d+)/(\d+)\)$")
+_INDICATOR_RE = re.compile(r"\n\((\d+)/(\d+)\)$")
 _CHUNK_INDICATOR_ON_FENCE_RE = re.compile(r'(?m)^``` (?P<indicator>(?:\\)?\(\d+/\d+(?:\\)?\))$')
 _MDV2_LINK_RE = re.compile(r"\[(?:\\.|`(?:\\.|[^`\\])*`|[^\]\\`])*\]\((?:\\.|[^)\\])*\)")
 _QUOTE_MARKER_RE = re.compile(r"(?:\*\*)?>+")
@@ -110,7 +110,7 @@ def split_formatted_mdv2(formatted: str, max_length: int, truncate, len_fn) -> l
     chunks = truncate(formatted, max_length, len_fn=len_fn)
     if len(chunks) <= 1:
         return chunks
-    escaped = " \\(%s/%s\\)"
+    escaped = "\n\\(%s/%s\\)"
     def open_at(_index: int, body: str) -> list[str]:
         return open_mdv2_entities(body)
 
@@ -225,7 +225,7 @@ def split_raw_carrying_emphasis(content: str, max_length: int, truncate, len_fn,
             return chunks
         pieces = [_INDICATOR_RE.sub("", chunk) for chunk in chunks]
         plan = _raw_carry_plan(pieces, _cut_whitespace(content, pieces))
-        return _carry(chunks, lambda index, _body: plan[index], " (%s/%s)", raw=True)
+        return _carry(chunks, lambda index, _body: plan[index], "\n(%s/%s)", raw=True)
 
     def worst_formatted(chunks: list[str]) -> int:
         if formatted_len is None:

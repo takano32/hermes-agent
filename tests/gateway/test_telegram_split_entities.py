@@ -11,6 +11,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from gateway.config import PlatformConfig
+from gateway.platforms.base_chunking import strip_chunk_indicator
 from plugins.platforms.telegram.adapter import TelegramAdapter
 from tests.fakes.platforms.telegram_standin import BotApiError, _check_text
 
@@ -85,7 +86,7 @@ async def test_overflow_edit_split_leaves_literal_markers_and_a_final_backslash_
     content = "Use \\*args here. " + "plain words in the reply " * 220 + "C:\\"
     result = await _adapter(bot)._edit_overflow_split("4242", "99", content, finalize=True)
     assert result.success and len(bot.calls) == 2
-    shown = "".join(re.sub(r" \(\d+/\d+\)$", "", _strip(text)) for _, text in bot.calls)
+    shown = "".join(strip_chunk_indicator(_strip(text)) for _, text in bot.calls)
     assert shown.count("*") == 1 and shown.endswith("C:\\"), shown[-30:]
 
 
@@ -134,7 +135,7 @@ async def test_overflow_edit_split_never_adds_markers_the_reply_does_not_have():
         content = wrapper + "word " * 1200 + "done" + wrapper
         result = await _adapter(bot)._edit_overflow_split("4242", "99", content, finalize=True)
         assert result.success and len(bot.calls) == 2
-        bodies = [re.sub(r" \\\(\d+/\d+\\\)$", "", text) for _, text in bot.calls]
+        bodies = [strip_chunk_indicator(text) for _, text in bot.calls]
         visible = " ".join(re.sub(r"\\(.)|[*_]", lambda m: m.group(1) or "", body) for body in bodies)
         assert visible == (content if wrapper == "_" else content.strip("*")), visible[:12] + visible[-12:]
         assert all(body.startswith(styled) and body.endswith(styled[::-1]) for body in bodies)
@@ -166,7 +167,8 @@ async def test_overflow_edit_split_of_dense_punctuation_sends_a_handful_of_full_
     assert result.success
     assert max(utf16_len(text) for _, text in bot.calls) <= 4096
     assert len(bot.calls) <= 6
-    assert sum(text.count("\\.") for _, text in bot.calls) == 10000
+    # Dots inside the fence need no escaping, so count them after unescaping: every one arrived.
+    assert sum(_strip(text).count(".") for _, text in bot.calls) == 10000
 
 
 def _strip(text: str) -> str:

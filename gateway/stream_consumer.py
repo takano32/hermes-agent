@@ -24,6 +24,7 @@ from typing import Any, Callable, Optional
 from agent.redact_phone_policy import redact_for_chat_egress as _redact_for_egress
 from gateway.platforms.base import BasePlatformAdapter as _BasePlatformAdapter
 from gateway.platforms.base import _custom_unit_to_cp
+from gateway.platforms.base_chunking import strip_chunk_indicator
 from gateway.config import (
     DEFAULT_STREAMING_EDIT_INTERVAL as _DEFAULT_STREAMING_EDIT_INTERVAL,
     DEFAULT_STREAMING_BUFFER_THRESHOLD as _DEFAULT_STREAMING_BUFFER_THRESHOLD,
@@ -884,11 +885,10 @@ class GatewayStreamConsumer(StreamTransportMixin, StreamFallbackMixin, StreamThi
             reply_to = None if new_id == "__no_edit__" else new_id
 
         if heads_delivered:
-            # truncate_message suffixes multi-chunk output with " (n/n)"; the tail is the LIVE
-            # preview later deltas extend, so a kept indicator ends up embedded mid-reply.
+            # truncate_message marks multi-chunk output with a "\n(n/n)" line; the tail is the
+            # LIVE preview later deltas extend, so a kept marker ends up mid-reply.
             tail = chunks[-1]
-            indicator = f" ({len(chunks)}/{len(chunks)})"
-            self._accumulated = tail.removesuffix(indicator) + held
+            self._accumulated = strip_chunk_indicator(tail) + held
             # Flag BEFORE the tail send: fresh-final replaces every tracked preview
             # with one message, which is only valid while the active message holds
             # the whole answer — deleting sealed heads drops delivered text.

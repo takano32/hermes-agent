@@ -29,6 +29,7 @@ from gateway.platforms.base import (
     BasePlatformAdapter, SendResult, cache_image_from_bytes_async,
     cache_audio_from_bytes_async, cache_document_from_bytes_async, cache_image_from_url, utf16_len,
 )
+from gateway.platforms.base_chunking import chunk_indicator
 from gateway.platforms.event import MessageEvent, MessageType, ProcessingOutcome
 from gateway.platforms.helpers import redact_phone
 from gateway.platforms.helpers import cancel_task
@@ -684,7 +685,7 @@ class SignalAdapter(BasePlatformAdapter):
         conversion keeps styles that cross a chunk boundary intact instead of leaking Markdown markers."""
         if utf16_len(plain_text) <= max_length:
             return [(plain_text, text_styles)]
-        body_limit = max(1, max_length - 10)  # 10 = indicator reserve, mirrors truncate_message().
+        body_limit = max(1, max_length - 12)  # 12 = marker reserve, mirrors truncate_message().
         offsets = cls._utf16_offsets(plain_text)
         chunks: list[tuple[str, list[str]]] = []
         start_idx, total_u16 = 0, offsets[-1]
@@ -699,7 +700,7 @@ class SignalAdapter(BasePlatformAdapter):
             start_idx = end_idx
         if len(chunks) == 1:
             return chunks
-        return [(f"{txt} ({idx}/{len(chunks)})", st) for idx, (txt, st) in enumerate(chunks, start=1)]
+        return [(f"{txt}{chunk_indicator(idx, len(chunks))}", st) for idx, (txt, st) in enumerate(chunks, start=1)]
 
     async def _rpc_send(self, params: dict[str, Any], fail_error: str) -> tuple[Any, Optional[SendResult]]:
         """Run a ``send`` RPC, validate and track it; ``(result, None)`` or ``(None, failed SendResult)``."""

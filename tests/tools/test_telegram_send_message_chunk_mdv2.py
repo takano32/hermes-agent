@@ -80,13 +80,13 @@ def test_chunk_indicators_have_escaped_parens(monkeypatch: pytest.MonkeyPatch) -
     for idx, call in enumerate(calls):
         text = call.kwargs.get("text", "")
         assert call.kwargs.get("parse_mode") == "MarkdownV2"
-        # The (N/M) indicator must NOT have unescaped parens.
-        assert not re.search(r" \(\d+/\d+\)$", text), (
-            f"Chunk {idx} has UNESCAPED chunk indicator: ...{text[-40:]!r}"
-        )
-        # The (N/M) indicator MUST have escaped parens.
-        assert re.search(r" \\\(\d+/\d+\\\)$", text), (
+        # The (N/M) marker sits on its own line with the parens MarkdownV2 requires.
+        suffix = f"{idx + 1}/{len(calls)}"
+        assert text.endswith(f"\n\\({suffix}\\)"), (
             f"Chunk {idx} missing ESCAPED chunk indicator: ...{text[-40:]!r}"
+        )
+        assert not text.endswith(f"\n({suffix})"), (
+            f"Chunk {idx} has UNESCAPED chunk indicator: ...{text[-40:]!r}"
         )
 
 
