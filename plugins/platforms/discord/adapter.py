@@ -1657,14 +1657,21 @@ class DiscordAdapter(DiscordLiveGatesMixin, DiscordCommandSyncMixin, DiscordAuth
             bot_tag_continuation = self._is_bot_tag_debounce_continuation(message)
             if allow_bots == "none":
                 return False, False
+            # A free-response channel answers every message without a mention, a bot's too: with bots
+            # admitted at all (``mentions`` or ``all``), the two bot mention gates below do not apply
+            # there. Elsewhere they still do, so a reply ping between two bots cannot start a volley
+            # outside the channels the operator opened; the gateway bot loop guard still caps a volley.
+            free_channel = self._discord_message_in_free_response_channel(message)
             if (
                 allow_bots == "mentions"
+                and not free_channel
                 and not self._self_is_explicitly_mentioned(message)
                 and not bot_tag_continuation
             ):
                 return False, False
             if (
-                self._discord_bots_require_inline_mention()
+                not free_channel
+                and self._discord_bots_require_inline_mention()
                 and not self._self_is_raw_mentioned(message)
                 and not self._self_is_replied_to(message)
                 and not bot_tag_continuation
@@ -4979,6 +4986,19 @@ class DiscordAdapter(DiscordLiveGatesMixin, DiscordCommandSyncMixin, DiscordAuth
         return self._extra_or_env_flag(
             "bots_require_inline_mention", "DISCORD_BOTS_REQUIRE_INLINE_MENTION", "true", truthy=True
         )
+
+    def _discord_message_in_free_response_channel(self, message: Any) -> bool:
+        """The message's channel (or a thread's parent) is in ``free_response_channels`` (``*`` is all)."""
+        if isinstance(getattr(message, "channel", None), discord.DMChannel):
+            return False
+        free_channels = self._discord_free_response_channels()
+        if not free_channels:
+            return False
+        if "*" in free_channels:
+            return True
+        parent_id = getattr(getattr(message, "channel", None), "parent_id", None)
+        keys = self._discord_channel_keys(message, str(parent_id) if parent_id else None)
+        return bool(keys & free_channels)
 
     def _discord_channel_keys(self, message: Any, parent_channel_id: Optional[str] = None) -> set[str]:
         """Channel keys (ID, bare name, ``#name``, plus parent for threads) accepted by channel gates."""
