@@ -58,13 +58,35 @@ def diagnostic_turn_muted(display_metadata, platform, user_config=None) -> bool:
             and not warning_notifications_enabled(platform, user_config))
 
 
+# The first line a plugin puts on an injected message to run its turn without presenting it: the turn
+# runs and its hooks (post_llm_call) see the answer, but nothing is posted to the chat (no reply, no
+# stream, no interim or progress messages), as for a muted diagnostic wake. zerozari00's mcp-ask uses it
+# when the chat the turn answers in is the one its copies of the request and the answer go to.
+QUIET_TURN_LINE = "[hermes:quiet]"
+
+
+def quiet_turn_text(text) -> bool:
+    """The message starts with the line ``QUIET_TURN_LINE``."""
+    return isinstance(text, str) and text.split("\n", 1)[0].strip() == QUIET_TURN_LINE
+
+
+def quiet_internal_turn(display_kind, message) -> bool:
+    """A self-injected turn (plugin ``inject_message``) asked for quiet. Human content never mutes:
+    only internal events persist as ``internal_notification``."""
+    from gateway.response_filters import INTERNAL_NOTIFICATION_DISPLAY_KIND
+    return display_kind == INTERNAL_NOTIFICATION_DISPLAY_KIND and quiet_turn_text(message)
+
+
 def diagnostic_wake_muted(event, user_config=None) -> bool:
-    """Only trusted diagnostic-only wakes can mute a turn, never human content."""
+    """Only trusted diagnostic-only wakes, and self-injected turns that asked for quiet, can mute a
+    turn, never human content."""
     snapshot = getattr(event, "_notification_reply_muted", None)
     if isinstance(snapshot, bool):
         return snapshot
-    return bool(getattr(event, "internal", False)) and diagnostic_turn_muted(
-        getattr(event, "metadata", None), event.source.platform, user_config)
+    if not getattr(event, "internal", False):
+        return False
+    return diagnostic_turn_muted(getattr(event, "metadata", None), event.source.platform, user_config) or \
+        quiet_turn_text(getattr(event, "text", None))
 
 
 def render_notification(render, *, platform, diagnostic=True, user_config=None) -> bool:
