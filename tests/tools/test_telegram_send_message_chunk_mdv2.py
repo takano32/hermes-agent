@@ -21,6 +21,9 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+import gateway.run  # noqa: F401  — imported before the real-home guard is installed
+from plugins.platforms.telegram.standalone import _send_telegram
+
 
 # ---------------------------------------------------------------------------
 # Test helpers
@@ -64,8 +67,6 @@ def _long_markdown_message(repeats: int = 250) -> str:
 
 def test_chunk_indicators_have_escaped_parens(monkeypatch: pytest.MonkeyPatch) -> None:
     """Multi-chunk MarkdownV2 messages must escape () in the (N/M) indicator."""
-    from plugins.platforms.telegram.standalone import _send_telegram
-
     _no_proxy(monkeypatch)
     bot = _make_bot()
     _install_telegram_mock(monkeypatch, MagicMock(return_value=bot))

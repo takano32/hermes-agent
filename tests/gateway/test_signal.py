@@ -8,6 +8,7 @@ from urllib.parse import quote
 
 from gateway.config import Platform, PlatformConfig
 from gateway.platforms.base_chunking import strip_chunk_indicator
+from gateway.run import GatewayRunner
 
 
 @pytest.fixture(autouse=True)
@@ -328,7 +329,6 @@ class TestSignalPhoneRedaction:
 class TestSignalAuthorization:
     def test_signal_in_allowlist_maps(self):
         """Signal should be in the platform auth maps."""
-        from gateway.run import GatewayRunner
         from gateway.config import GatewayConfig
 
         gw = GatewayRunner.__new__(GatewayRunner)

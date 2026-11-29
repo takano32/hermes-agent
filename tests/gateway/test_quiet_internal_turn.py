@@ -14,6 +14,7 @@ from gateway.config import Platform, PlatformConfig
 from gateway.platforms.base import BasePlatformAdapter, SendResult
 from gateway.platforms.event import MessageEvent
 from gateway.response_filters import INTERNAL_NOTIFICATION_DISPLAY_KIND
+from gateway.run import GatewayRunner
 from gateway.session import SessionSource
 from gateway.warning_notifications import (
     QUIET_TURN_LINE, diagnostic_wake_muted, quiet_internal_turn, quiet_turn_text,
@@ -101,7 +102,6 @@ async def test_final_reply_and_error_notice(tmp_path, monkeypatch, text, interna
 
 def _build(message, display_kind, persisted=None):
     """GatewayRunner._run_agent_build_turn_context with only what it touches."""
-    from gateway.run import GatewayRunner
     runner = NS(_voice_ack_guild_for=lambda source: None, _delivery_adapter_for=lambda source: None,
                 _run_still_current_fn=lambda *a: (lambda: True), _DISPLAY_TO_TURN_CTX=GatewayRunner._DISPLAY_TO_TURN_CTX)
     disp = NS(**{name: None for name in GatewayRunner._DISPLAY_TO_TURN_CTX})
